@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Colecta Navideña para Regalo</title>
+<style>
+    body {
+        font-family: 'Arial', sans-serif;
+        background: linear-gradient(to bottom, #a5d6a7, #fff);
+        margin: 0;
+        padding: 0;
+    }
+    .container {
+        max-width: 800px;
+        margin: 40px auto;
+        background-color: #fff3e0;
+        padding: 25px 30px;
+        border-radius: 15px;
+        box-shadow: 0px 0px 20px rgba(0,0,0,0.2);
+        border: 5px solid #d32f2f;
+    }
+    h1 {
+        text-align: center;
+        color: #b71c1c;
+        margin-bottom: 20px;
+        text-shadow: 2px 2px #fff176;
+    }
+    form {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+    input[type="text"] {
+        flex: 1;
+        padding: 10px;
+        border-radius: 5px;
+        border: 2px solid #d32f2f;
+        font-size: 16px;
+    }
+    button {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        background-color: #388e3c;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    button:hover {
+        background-color: #2e7d32;
+    }
+    button.delete {
+        background-color: #d32f2f;
+    }
+    button.delete:hover {
+        background-color: #b71c1c;
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 20px;
+    }
+    th, td {
+        padding: 10px;
+        border-bottom: 1px solid #ccc;
+        text-align: left;
+    }
+    th {
+        background-color: #ffeb3b;
+        color: #b71c1c;
+    }
+    input[type="checkbox"] {
+        transform: scale(1.2);
+    }
+    .progress-container {
+        background-color: #eee;
+        border-radius: 20px;
+        overflow: hidden;
+        height: 30px;
+        margin-bottom: 20px;
+    }
+    .progress-bar {
+        height: 100%;
+        background: linear-gradient(90deg, #ffeb3b, #f44336);
+        width: 0%;
+        color: white;
+        font-weight: bold;
+        text-align: center;
+        line-height: 30px;
+        transition: width 0.5s;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Colecta Navideña para el Regalo 🎄</h1>
+
+    <form id="addForm">
+        <input type="text" id="nombre" placeholder="Nombre del participante" required>
+        <button type="submit">Agregar</button>
+    </form>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progressBar">0 / 1600</div>
+    </div>
+
+    <table id="participantesTable">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Pagó $200</th>
+                <th>Acción</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Participantes se agregan aquí -->
+        </tbody>
+    </table>
+</div>
+
+<script>
+const form = document.getElementById('addForm');
+const nombreInput = document.getElementById('nombre');
+const tableBody = document.querySelector('#participantesTable tbody');
+const progressBar = document.getElementById('progressBar');
+const meta = 1600;
+
+// Cargar participantes desde DB
+async function cargarParticipantes() {
+    const res = await fetch('obtener.php');
+    participantes = await res.json();
+    renderTable();
+}
+
+// Agregar participante
+async function agregarParticipante(nombre) {
+    const formData = new FormData();
+    formData.append('nombre', nombre);
+    await fetch('agregar.php', { method: 'POST', body: formData });
+    cargarParticipantes();
+}
+
+// Actualizar pago
+async function actualizarPago(id, pago) {
+    const formData = new FormData();
+    formData.append('id', id);
+    formData.append('pago', pago ? 1 : 0);
+    await fetch('actualizar_pago.php', { method: 'POST', body: formData });
+}
+
+// Eliminar participante
+async function eliminarParticipante(id) {
+    const formData = new FormData();
+    formData.append('id', id);
+    await fetch('eliminar.php', { method: 'POST', body: formData });
+    cargarParticipantes();
+}
+
+// Calcular barra de progreso
+function calcularTotal() {
+    let total = participantes.reduce((sum, p) => sum + (p.pago == 1 ? 200 : 0), 0);
+    let porcentaje = Math.min((total / meta) * 100, 100);
+    progressBar.style.width = porcentaje + '%';
+    progressBar.textContent = `$${total} / $${meta}`;
+}
+
+// Renderizar tabla
+function renderTable() {
+    tableBody.innerHTML = '';
+    participantes.forEach(p => {
+        const row = document.createElement('tr');
+
+        const nombreCell = document.createElement('td');
+        nombreCell.textContent = p.nombre;
+
+        const pagoCell = document.createElement('td');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = p.pago == 1;
+        checkbox.addEventListener('change', () => {
+            actualizarPago(p.id, checkbox.checked);
+            calcularTotal();
+        });
+        pagoCell.appendChild(checkbox);
+
+        const actionCell = document.createElement('td');
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = 'Eliminar';
+        deleteBtn.classList.add('delete');
+        deleteBtn.addEventListener('click', () => {
+            eliminarParticipante(p.id);
+        });
+        actionCell.appendChild(deleteBtn);
+
+        row.appendChild(nombreCell);
+        row.appendChild(pagoCell);
+        row.appendChild(actionCell);
+
+        tableBody.appendChild(row);
+    });
+    calcularTotal();
+}
+
+// Formulario
+form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nombre = nombreInput.value.trim();
+    if(nombre) {
+        agregarParticipante(nombre);
+        nombreInput.value = '';
+    }
+});
+
+// Cargar al inicio
+let participantes = [];
+cargarParticipantes();
+</script>
+
+</body>
+</html>
